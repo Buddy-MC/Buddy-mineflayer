@@ -1,0 +1,22 @@
+{
+  "name": "@buddy/mineflayer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Buddy's MSP body on mineflayer: an external brain drives a vanilla-protocol Minecraft bot.",
+  "license": "LGPL-3.0-only",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.mjs",
+    "dev": "node --enable-source-maps src/index.mjs",
+    "test": "node --test tests/codec.test.mjs tests/lua.test.mjs tests/msp.test.mjs tests/skill.test.mjs"
+  },
+  "dependencies": {
+    "mineflayer": "^4.39.0",
+    "mineflayer-pathfinder": "^2.4.5",
+    "vec3": "^0.1.10",
+    "wasmoon": "^1.16.0"
+  }
+}

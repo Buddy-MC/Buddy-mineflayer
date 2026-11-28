@@ -1,0 +1,35 @@
+{
+  "msp": {
+    "enabled": true,
+    "node_id": "buddy-mf",
+    "host": "127.0.0.1",
+    "port": 8767,
+    "nodes_dir": "",
+    "allow_peers": [],
+    "max_frame_bytes": 16777216,
+    "sync_wait_ms": 4000,
+    "stall_after_ms": 60000,
+    "auto_cancel_ms": 0,
+    "cancel_on_release": true,
+    "claim_token": ""
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 25565,
+    "version": "1.21.1",
+    "auth": "offline",
+    "view_distance": "normal"
+  },
+  "owner": "",
+  "chat": "mention",
+  "reconnect": true,
+  "skills_dir": "",
+  "data_dir": "",
+  "lua": {
+    "max_calls": 200,
+    "wall_ms": 300000,
+    "max_response_bytes": 8388608,
+    "max_print_chars": 20000
+  },
+  "buddies": []
+}

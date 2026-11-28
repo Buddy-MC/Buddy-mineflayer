@@ -1,0 +1,6 @@
+node_modules/
+data/
+config/buddy/mineflayer/config.json
+config/buddy/mineflayer/*.local.json
+*.log
+.env

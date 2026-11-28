@@ -1,0 +1,22 @@
+Buddy — buddy-mineflayer
+========================
+
+This project is the mineflayer body of Buddy: the MSP node, per-buddy task
+model and part of the body/tool surface, translated to Node.js and backed by a
+mineflayer client instead of a server-side fake player.
+
+Ported from Buddy (https://github.com/Buddy-MC/Buddy-Mod,
+https://github.com/Buddy-MC/Buddy), which is a fork of Numen (言出法随) by
+Dwinovo (https://github.com/Dwinovo/minecraft-numen).
+
+  Copyright (c) 2026 Dwinovo and the Numen contributors — original code.
+  Copyright (c) 2026 Buddy-MC — Buddy modifications and this port.
+
+The source code of this repository is licensed under LGPL-3.0-only. The
+complete corresponding source is this repository. See LICENSE and
+licenses/GPL-3.0.txt.
+
+No Numen or Buddy art assets are included. The names "Numen" and "言出法随",
+and the original project's branding, are reserved by their owner.
+
+Third-party components keep their own licenses; see ATTRIBUTION.md.
