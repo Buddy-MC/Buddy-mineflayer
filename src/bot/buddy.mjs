@@ -13,6 +13,10 @@ import { NoteBook } from '../skill/memory.mjs';
 
 const { pathfinder, Movements } = pathfinderModule;
 
+/** Chat is throttled well under vanilla's disconnect.spam threshold. */
+const CHAT_MIN_INTERVAL_MS = 2_000;
+const CHAT_QUEUE_MAX = 8;
+
 /** One mineflayer connection plus the body tools and the Lua engine it owns. */
 export class BuddyBody extends EventEmitter {
   constructor({ spec, config, log }) {
@@ -27,6 +31,9 @@ export class BuddyBody extends EventEmitter {
     this.startSettled = false;
     this.spawnTimer = null;
     this.kickReason = null;
+    this.chatQueue = [];
+    this.chatTimer = null;
+    this.nextChatAt = 0;
     this.todos = new TodoBook();
     this.notes = null;
     this.username = spec.username || spec.name;
@@ -133,6 +140,9 @@ export class BuddyBody extends EventEmitter {
   onEnd(reason) {
     clearTimeout(this.spawnTimer);
     this.spawnTimer = null;
+    clearTimeout(this.chatTimer);
+    this.chatTimer = null;
+    this.chatQueue = [];
     const wasOnline = this.online;
     this.online = false;
     if (!this.startSettled) {
@@ -153,6 +163,9 @@ export class BuddyBody extends EventEmitter {
 
   stop() {
     this.deleted = true;
+    clearTimeout(this.chatTimer);
+    this.chatTimer = null;
+    this.chatQueue = [];
     try {
       this.bot?.quit('bye');
     } catch {
@@ -224,8 +237,37 @@ export class BuddyBody extends EventEmitter {
     if (!this.online || !this.bot) throw new Error('buddy is not online');
     const message = String(text ?? '').trim();
     if (!message) throw new Error('text is missing');
-    this.bot.chat(message);
+    // Queue instead of firing every model sentence straight at vanilla chat.
+    // Keep the newest lines when the queue is full; progress chatter is
+    // cheaper to lose than the final answer.
+    this.chatQueue.push(message);
+    while (this.chatQueue.length > CHAT_QUEUE_MAX) this.chatQueue.shift();
+    this.flushChat();
     return true;
+  }
+
+  flushChat() {
+    if (!this.online || !this.bot) return;
+    clearTimeout(this.chatTimer);
+    this.chatTimer = null;
+    const now = Date.now();
+    if (now < this.nextChatAt) {
+      this.chatTimer = setTimeout(() => this.flushChat(), this.nextChatAt - now);
+      this.chatTimer.unref?.();
+      return;
+    }
+    const message = this.chatQueue.shift();
+    if (!message) return;
+    try {
+      this.bot.chat(message);
+    } catch (bad) {
+      this.log?.warn(`${this.name} could not chat: ${bad.message}`);
+    }
+    this.nextChatAt = Date.now() + CHAT_MIN_INTERVAL_MS;
+    if (this.chatQueue.length > 0) {
+      this.chatTimer = setTimeout(() => this.flushChat(), CHAT_MIN_INTERVAL_MS);
+      this.chatTimer.unref?.();
+    }
   }
 
   static get tools() {
