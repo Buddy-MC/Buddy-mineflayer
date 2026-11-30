@@ -112,12 +112,9 @@ export class MspMode {
       if (!now.has(id)) this.seat(id, name, 'offline');
     }
     this.snapshot = now;
-
-    for (const id of [...this.claims.keys()]) {
-      if (!now.has(id)) {
-        this.claims.delete(id);
-      }
-    }
+    // A claim belongs to the Brain connection, not to one TCP moment of the
+    // bot. The bot may be kicked and reconnect with the same UUID; keep the
+    // claim so its action channel resumes without a manual buddy_claim.
   }
 
   seat(companion, name, state) {
@@ -208,7 +205,9 @@ export class MspMode {
     const body = event?.body;
     if (!body) return;
     if (body.id) {
-      this.claims.delete(body.id);
+      // Keep the claim across a reconnect: the Brain still owns this body,
+      // and the same account/UUID comes back. Explicit release/despawn and a
+      // lost MSP peer still clear it.
       if (this.tasks?.runningFor(body.id) > 0) this.tasks.cancelRunning(body.id);
     }
   }
