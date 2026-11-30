@@ -14,8 +14,8 @@ brain (msp-ts / msp-py) ──MSP/TCP──> buddy-mineflayer (Node)
 ## 它是什么
 
 - **普通客户端**：mineflayer 用真实账号（或离线模式）登录，服务器看到的是一个普通玩家。
-- **聊天限速**：每个 body 的 `buddy_say` 最多每 2 秒发一条，排队上限 8 条，满了丢旧保新；
-  避免模型连续汇报触发服务器的 `disconnect.spam`。
+- **聊天限速**：每个 body 的 `buddy_say` 最多每 2 秒发一条；窗口内到达的多条消息会合并成
+  一条（超 256 字保留末尾），避免模型连续汇报触发服务器的 `disconnect.spam`。
 - **MSP 节点**：4 字节大端帧、8 字段信封、HELLO/ACK、按节点 id 去重、PING/PONG、
   `buddy_*` 工具、每 buddy 的 claim / 收件箱 / 任务 FIFO / 心跳 / stalled / 取消。
 - **Agent 世界描述**：`buddy_world` 返回 `srv:<hash(host:port)>`、`kind=mineflayer`、

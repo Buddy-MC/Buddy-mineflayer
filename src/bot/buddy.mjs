@@ -15,7 +15,8 @@ const { pathfinder, Movements } = pathfinderModule;
 
 /** Chat is throttled well under vanilla's disconnect.spam threshold. */
 const CHAT_MIN_INTERVAL_MS = 2_000;
-const CHAT_QUEUE_MAX = 8;
+const CHAT_QUEUE_MAX = 32;
+const CHAT_MAX_CHARS = 256;
 
 /** One mineflayer connection plus the body tools and the Lua engine it owns. */
 export class BuddyBody extends EventEmitter {
@@ -238,8 +239,7 @@ export class BuddyBody extends EventEmitter {
     const message = String(text ?? '').trim();
     if (!message) throw new Error('text is missing');
     // Queue instead of firing every model sentence straight at vanilla chat.
-    // Keep the newest lines when the queue is full; progress chatter is
-    // cheaper to lose than the final answer.
+    // Everything received in the next throttle window is merged into one line.
     this.chatQueue.push(message);
     while (this.chatQueue.length > CHAT_QUEUE_MAX) this.chatQueue.shift();
     this.flushChat();
@@ -256,8 +256,15 @@ export class BuddyBody extends EventEmitter {
       this.chatTimer.unref?.();
       return;
     }
-    const message = this.chatQueue.shift();
+    if (this.chatQueue.length === 0) return;
+    const parts = this.chatQueue.splice(0);
+    let message = parts.join(" / ").replace(/\s+/g, " ").trim();
     if (!message) return;
+    // Keep the tail: the final answer is normally the last thing said. A
+    // single line is still capped to vanilla's 256-character chat limit.
+    if (message.length > CHAT_MAX_CHARS) {
+      message = `…${message.slice(-(CHAT_MAX_CHARS - 1))}`;
+    }
     try {
       this.bot.chat(message);
     } catch (bad) {
