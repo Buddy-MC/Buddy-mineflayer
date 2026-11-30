@@ -16,6 +16,10 @@ brain (msp-ts / msp-py) ──MSP/TCP──> buddy-mineflayer (Node)
 - **普通客户端**：mineflayer 用真实账号（或离线模式）登录，服务器看到的是一个普通玩家。
 - **MSP 节点**：4 字节大端帧、8 字段信封、HELLO/ACK、按节点 id 去重、PING/PONG、
   `buddy_*` 工具、每 buddy 的 claim / 收件箱 / 任务 FIFO / 心跳 / stalled / 取消。
+- **Agent 世界描述**：`buddy_world` 返回 `srv:<hash(host:port)>`、`kind=mineflayer`、
+  `account_model=existing-account`、`persistence=server-playerdata`；`buddy_despawn`
+  断开一个 bot，服务器的 `playerdata` 保留，再次 `buddy_create` 用同一账号回来。
+  这样 Brain 的 BUDDIES → 进入/退出世界可以直接驱动 mineflayer。
 - **身体 API 子集**：`buddy.status`、`scan`、`move`、`work`、`fight`、`inv`、`gear`、
   `container`、`furnace`、`time`、`use`、`build.block`。完整清单见 `buddy_guide`。
 - **Lua 脚本层**：每个任务跑一段 Lua 5.4 程序（wasmoon），`buddy.*` 调用是**同步**的，
@@ -79,6 +83,8 @@ MSP 默认监听 `127.0.0.1:8767`（mod 默认 8766，错开端口可以让两�
 - **离线服务器**：`auth: "offline"`，`username` 就是游戏内名字。
 - **正版服务器**：`auth: "microsoft"`，`username` 填账号邮箱；首次登录会在终端给出
   device code 链接。`buddies[].name` 只是标签，游戏内名字由账号决定。
+- **第三方登录**：当前只支持 `offline` / `microsoft`。authlib-injector / Yggdrasil
+  外置登录（LittleSkin、Ely.by 等）需要额外的 auth provider，不能只改配置。
 - **多个身体**：每个身体需要一个独立账号。正版服可以预置
   `{ "name": "Builder", "username": "account@example.com", "auth": "microsoft" }`，
   然后 `buddy_create { name: "Builder" }` 会复用这条配置。
@@ -139,6 +145,8 @@ stdout:
 | UI | 气泡、thinking、征询卡片 | 无 |
 | 物理/寻路 | 原版服务端路径 | mineflayer-pathfinder 近似 |
 | 模组内容 | 支持 | 不支持 |
+| Agent lifecycle | `buddy_world` / `buddy_despawn` / 稳定 body UUID | `buddy_world` / `buddy_despawn`；body UUID 由账号决定 |
+| 皮肤 | Mod 内换肤（MineSkin + Mojang 签名） | 账号/服务器插件；没有本地换肤 |
 
 MSP wire 格式与 `msp-ts` / `msp-py` 保持兼容；大脑那一侧不需要改。
 
@@ -164,9 +172,18 @@ mineflayer 以 `Buddy` 登录，经 MSP 握手 → claim → `lua` 程序，跑�
 `build.block`、`container.put/take`；回执 `ok · 13 calls · 2.7 s`，
 合成 4 根木棍、放下一块泥土和一个箱子、箱子存取各 4 件。
 
+2026-11-30 又在**全新 1.20.1 世界**上调通了 Brain 的 Agent lifecycle：
+
+- `buddy_world` 返回 `srv:ce20f1b1099b840e`、`kind=mineflayer`；
+- Brain `Builder` 进入世界 → mineflayer 登录 → claim → session；
+- 退出 → bot 下线，`online` 归零，服务器保留 `playerdata`；
+- 再次进入 → 同一账号 UUID 回来，body UUID / binding 不变；
+- 同时创建 `Builder` + `Miner` 两个 bot，`online=2`；单独退出 `Miner` 后
+  `Builder` 的 session 仍然存活。
+
 尚未实机验收：`furnace.*`、`fight.attack`、`work.collect`（掉落物）、`work.fish`、
-`use.sleep/wake`、`use.*` 的其它分支，以及 **1.21.1 服**（mineflayer 官方测试列表
-包含 1.21.1）。
+`use.sleep/wake`、`use.*` 的其它分支、第三方 authlib 登录，以及 **1.21.1 服**
+（mineflayer 官方测试列表包含 1.21.1）。
 
 ## 授权
 

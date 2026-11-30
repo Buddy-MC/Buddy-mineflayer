@@ -1,8 +1,20 @@
 // SPDX-License-Identifier: LGPL-3.0-only
 // Node tool surface, ported from buddy-api/common/src/main/java/com/buddymc/buddy/msp/MspTools.java.
 
+import crypto from 'node:crypto';
 import { BODY_TOOL_SPECS } from '../body/toolspecs.mjs';
 import { buildGuide } from '../lua/guide.mjs';
+
+/** Same shape as the Brain's serverWorldKey(host, port, namespace). */
+export function mineflayerWorldKey(host, port, namespace = '') {
+  const h = String(host ?? '').trim().toLowerCase();
+  const p = Number(port);
+  const digest = crypto.createHash('sha256')
+    .update(`${h}\0${p}\0${String(namespace ?? '').trim()}`)
+    .digest('hex')
+    .slice(0, 16);
+  return `srv:${digest}`;
+}
 
 const obj = (properties = {}, required = []) => ({
   type: 'object',
@@ -24,6 +36,7 @@ export class MspTools {
 
   specs() {
     return [
+      tool('buddy_world', "Describe this Hand's world: stable world key, name, kind, capabilities and body-account model.", obj()),
       tool('buddy_list', 'List the live buddies and who has claimed them.', obj()),
       tool('buddy_claim', 'Claim a buddy for this connection before driving it.', obj({
         companion: str('Buddy id or name.'),
@@ -54,6 +67,8 @@ export class MspTools {
       tool('buddy_create', 'Connect a new buddy (a mineflayer bot) by name.', obj({
         name: str('3-16 letters, digits or underscore.'),
       }, ['name'])),
+      tool('buddy_despawn', 'Disconnect a buddy like a player logging out. The server keeps its playerdata.',
+        obj({ companion: str('Buddy id or name.') }, ['companion'])),
       tool('buddy_delete', 'Disconnect a buddy permanently. Requires a claim.', obj({
         companion: str('Buddy id or name.'),
       }, ['companion'])),
@@ -87,6 +102,8 @@ export class MspTools {
 
   async call(conn, name, args = {}) {
     switch (name) {
+      case 'buddy_world':
+        return this.world();
       case 'buddy_list':
         return this.list();
       case 'buddy_claim': {
@@ -125,6 +142,10 @@ export class MspTools {
           : { name, username: name, auth: this.mode.config.server.auth, owner: this.mode.config.owner };
         const body = await this.mode.roster.spawn(spec);
         return { ok: true, companion: body.id, name: body.name };
+      }
+      case 'buddy_despawn': {
+        const body = this.requireClaim(conn, required(args, 'companion'));
+        return { ok: this.mode.roster.remove(body.id) };
       }
       case 'buddy_delete': {
         const body = this.requireClaim(conn, required(args, 'companion'));
@@ -167,6 +188,24 @@ export class MspTools {
       default:
         throw new Error(`unknown tool: ${name}`);
     }
+  }
+
+  world() {
+    const { server } = this.mode.config;
+    return {
+      connected: true,
+      world_key: mineflayerWorldKey(server.host, server.port),
+      display_name: `${server.host}:${server.port}`,
+      kind: 'mineflayer',
+      account_model: 'existing-account',
+      persistence: 'server-playerdata',
+      online: this.mode.companions().length,
+      version: server.version,
+      capabilities: [
+        'status', 'scan', 'move', 'work', 'fight', 'inv', 'gear',
+        'container', 'furnace', 'time', 'use', 'build', 'say',
+      ],
+    };
   }
 
   list() {
