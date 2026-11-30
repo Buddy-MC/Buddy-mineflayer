@@ -133,6 +133,10 @@ export class MspTools {
         return { ok: false, error: 'not available on a mineflayer body' };
       case 'buddy_create': {
         const name = required(args, 'name');
+        const already = this.mode.roster.find(name);
+        if (already) {
+          return { ok: true, companion: already.id, name: already.name, existing: true };
+        }
         if (!/^[A-Za-z0-9_]{3,16}$/.test(name)) {
           throw new Error('name must be 3-16 letters, digits or underscore');
         }
